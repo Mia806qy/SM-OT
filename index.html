@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>不经意传输实验</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f5f4;
+      color: #142e30;
+      font:
+        15px/1.65 system-ui,
+        sans-serif;
+      --accent: #087566;
+    }
+    body.b {
+      --accent: #3858af;
+    }
+    header {
+      background: #122e32;
+      color: white;
+    }
+    nav,
+    main {
+      max-width: 900px;
+      margin: auto;
+      padding: 0 24px;
+    }
+    nav,
+    .row,
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    nav {
+      height: 72px;
+    }
+    nav b {
+      font-size: 18px;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    nav a {
+      color: #c5dbda;
+    }
+    main {
+      padding-top: 42px;
+      padding-bottom: 40px;
+    }
+    small,
+    .mono {
+      font:
+        600 12px ui-monospace,
+        monospace;
+      letter-spacing: 1px;
+      color: var(--accent);
+    }
+    h1 {
+      font-size: 34px;
+      line-height: 1.25;
+      margin: 10px 0;
+    }
+    p {
+      color: #586e70;
+      margin: 0 0 22px;
+    }
+    section {
+      background: white;
+      border: 1px solid #dbe4e1;
+      border-radius: 18px;
+      padding: 26px;
+      margin: 22px 0;
+      box-shadow: 0 6px 20px #14343405;
+    }
+    button,
+    input {
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 9px;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+      padding: 11px 21px;
+    }
+    button:disabled {
+      opacity: 0.46;
+      cursor: default;
+    }
+    .tabs {
+      display: flex;
+      gap: 5px;
+      background: #edf2f1;
+      border-radius: 10px;
+      padding: 4px;
+    }
+    .tabs button {
+      padding: 7px 16px;
+      color: #627372;
+      background: none;
+    }
+    .tabs .on {
+      background: white;
+      color: var(--accent);
+      box-shadow: 0 1px 5px #1232;
+    }
+    input[type="number"] {
+      width: 68px;
+      border: 1px solid #ccd9d6;
+      padding: 6px;
+      border-radius: 7px;
+    }
+    input {
+      accent-color: var(--accent);
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: 19px;
+      height: 19px;
+    }
+    #drop {
+      display: block;
+      width: 100%;
+      background: #f6fbf9;
+      color: var(--accent);
+      border: 1px dashed #8fbab0;
+      padding: 28px;
+      margin: 20px 0 8px;
+    }
+    #list label {
+      border-bottom: 1px solid #e6edeb;
+      padding: 14px 2px;
+    }
+    label span {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    label em {
+      font: 13px monospace;
+      color: #607475;
+    }
+    #status {
+      white-space: pre-line;
+      background: #edf2f1;
+      padding: 15px;
+      border-radius: 10px;
+      overflow-wrap: anywhere;
+      margin-top: 20px;
+    }
+    .download {
+      color: var(--accent);
+      background: #edf2ff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .download:hover { background: #dce6ff; }
+    #list .row { border-bottom: 1px solid #e6edeb; padding: 14px 2px; }
+    #list .row span { flex: 1; overflow-wrap: anywhere; }
+    #destination {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid #e6edeb;
+      flex-wrap: wrap;
+    }
+    #folderName { color: var(--accent); overflow-wrap: anywhere; }
+    #pick { background: #edf2ff; color: var(--accent); }
+    #manual { background: transparent; color: #526770; padding: 6px; }
+    #action {
+      margin-top: 22px;
+    }
+    #empty {
+      text-align: center;
+      padding: 40px 0;
+      color: #6c8181;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 590px) {
+      main {
+        padding: 24px 12px;
+      }
+      section {
+        padding: 15px;
+      }
+      .row {
+        flex-wrap: wrap;
+      }
+      nav {
+        padding: 0 14px;
+      }
+      nav b {
+        font-size: 15px;
+      }
+      h1 {
+        font-size: 28px;
+      }
+    }
+  </style>
+  <header>
+    <nav><b>◈　国密不经意传输</b><a id="other" target="_blank" rel="noopener"></a></nav>
+  </header>
+  <main>
+    <small id="role" hidden>发送方</small>
+    <h1 id="title"></h1>
+    <p id="intro" hidden>解密后可下载所选文件。刷新页面或接收新文件前，请先保存需要的文件。</p>
+    <section>
+      <div id="send" hidden>
+        <div class="row">
+          <b>从 n 个文件中选择 k 个</b
+          ><label>接收额度 k <input id="k" type="number" min="1" max="31" value="1" /></label>
+        </div>
+        <input id="picker" type="file" multiple hidden /><button id="drop">＋　选择文件或拖放到这里</button>
+      </div>
+      <div id="receive" hidden>
+        <div class="row" id="destination" hidden>
+          <div><b>保存位置</b>　<span id="folderName">尚未选择</span></div>
+          <div class="row">
+            <button id="manual">手动下载</button>
+            <button id="pick">选择文件夹</button>
+          </div>
+        </div>
+        <div class="row"><b id="mode">接收目录</b><button id="refresh">获取文件列表</button></div>
+        <div id="empty">等待发送方发布文件</div>
+      </div>
+      <div id="list"></div>
+      <div class="row" id="action"><b id="count"></b><button id="go" disabled></button></div>
+      <div id="status" role="status"></div>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      alice = location.port === "8711";
+    let files = [],
+      k = 1,
+      busy = false,
+      done = false;
+    document.body.className = alice ? "a" : "b";
+    $(alice ? "send" : "receive").hidden = false;
+    $("role").hidden = !alice;
+    $("intro").hidden = alice;
+    $("title").textContent = document.title = alice ? "发送文件" : "选择要解密的文件";
+    $("other").href = "http://127.0.0.1:" + (alice ? 8712 : 8711) + "/";
+    $("other").textContent = alice ? "打开接收端 ↗" : "打开发送端 ↗";
+    $("go").textContent = alice ? "加密并发送" : "获取密钥并解密";
+    function statusText(s) {
+      $("status").textContent = s;
+    }
+    statusText(
+      alice
+        ? "添加 2–32 个文件，总计不超过 32 MiB。"
+        : "发送方点击“加密并发送”后，请获取文件列表。",
+    );
+    let folder = null, manual = false;
+    const saved = new Map();
+    function setDestination(dir) {
+      folder = dir;
+      manual = !dir;
+      $("folderName").textContent = dir ? dir.name : "浏览器下载";
+      $("pick").textContent = dir ? "更换文件夹" : "选择文件夹";
+      $("go").textContent = dir ? "解密并保存" : "获取密钥并解密";
+      update();
+    }
+    if (!alice) {
+      $("destination").hidden = false;
+      $("intro").textContent = "选择本机保存位置，解密后自动保存。同名文件会加序号。";
+      $("go").textContent = "解密并保存";
+    }
+    $("manual").onclick = () => setDestination(null);
+    $("pick").onclick = async () => {
+      busy = true;
+      update();
+      const previous = $("status").textContent;
+      statusText("请在系统窗口中选择保存位置。");
+      try {
+        const result = await post("folder");
+        if (result) setDestination({ id: result.slice(0, 32), name: result.slice(33) });
+        statusText(previous);
+      } catch (e) {
+        statusText(e.message);
+      } finally {
+        busy = false;
+        update();
+      }
+    };
+    function choices() {
+      return [...document.querySelectorAll("#list input:checked")].map((x) => Number(x.value));
+    }
+    function update() {
+      const n = files.length,
+        m = choices().length;
+      if (alice) k = Number($("k").value);
+      $("count").textContent = alice ? "文件数 n = " + n : "已选 " + m + " / " + k + " 份";
+      $("action").hidden = done;
+      $("go").disabled =
+        busy || done || n < 2 || n > 32 || !Number.isInteger(k) || k < 1 || k >= n || (!alice && (m !== k || (!folder && !manual)));
+      document
+        .querySelectorAll("#list input")
+        .forEach((x) => (x.disabled = busy || done || (k > 1 && m >= k && !x.checked)));
+      for (const id of ["drop", "k", "refresh", "pick", "manual"]) $(id).disabled = busy;
+    }
+    // 只有本次接收通过校验的明文才会生成浏览器下载链接。
+    const downloads = new Map();
+    function clearDownloads() {
+      for (const url of downloads.values()) URL.revokeObjectURL(url);
+      downloads.clear();
+      saved.clear();
+    }
+    function render() {
+      $("list").replaceChildren();
+      files.forEach((f, i) => {
+        const row = document.createElement(done ? "div" : "label"),
+          num = document.createElement("small"),
+          name = document.createElement("span"),
+          size = document.createElement("em");
+        num.textContent = String(i + 1).padStart(2, "0");
+        name.textContent = f.name;
+        size.textContent = f.size.toLocaleString() + " B";
+        row.append(num, name, size);
+        if (done) {
+          row.className = "row";
+          if (saved.has(i)) {
+            name.textContent = saved.get(i) || f.name;
+            const label = document.createElement("small");
+            label.textContent = saved.get(i) ? "已保存" : "保存失败";
+            row.append(label);
+          } else if (downloads.has(i)) {
+            const link = document.createElement("a");
+            link.className = "download";
+            link.href = downloads.get(i);
+            link.download = f.name;
+            link.textContent = "下载";
+            link.setAttribute("aria-label", "下载 " + f.name);
+            row.append(link);
+          }
+          $("list").append(row);
+          return;
+        }
+        const control = document.createElement(alice ? "button" : "input");
+        if (alice) {
+          control.textContent = "移除";
+          control.disabled = busy;
+          control.onclick = () => {
+            files.splice(i, 1);
+            render();
+          };
+        } else {
+          control.type = k === 1 ? "radio" : "checkbox";
+          control.name = "files";
+          control.value = i;
+          control.onchange = update;
+        }
+        row.append(control);
+        $("list").append(row);
+      });
+      update();
+    }
+    $("k").oninput = update;
+    $("drop").onclick = () => $("picker").click();
+    function add(list) {
+      if (busy) return;
+      let a = files.concat([...list]);
+      if (a.length > 32 || a.reduce((s, f) => s + f.size, 0) > 33554432)
+        return statusText("最多 32 个文件，总计不超过 32 MiB。");
+      files = a;
+      statusText("添加 2–32 个文件，总计不超过 32 MiB。");
+      render();
+    }
+    $("picker").onchange = (e) => {
+      add(e.target.files);
+      e.target.value = "";
+    };
+    $("drop").ondragover = (e) => e.preventDefault();
+    $("drop").ondrop = (e) => {
+      e.preventDefault();
+      add(e.dataTransfer.files);
+    };
+    async function post(path, body) {
+      const r = await fetch("/" + path, { method: "POST", headers: { "X-OT": "1" }, body });
+      if (!r.ok) throw Error(await r.text());
+      if (path === "take" && r.headers.get("Content-Type") === "application/octet-stream")
+        return r.blob();
+      return r.text();
+    }
+    $("refresh").onclick = async () => {
+      busy = true;
+      update();
+      try {
+        const t = await post("catalog");
+        if (!t && done) return statusText("暂无新会话，已保留上次结果。");
+        clearDownloads();
+        done = false;
+        files = [];
+        $("empty").hidden = !!t;
+        if (!t) {
+          $("mode").textContent = "接收目录";
+          k = 1;
+          statusText("暂无新会话，请在发送方发布后重试。");
+          return;
+        }
+        const a = t.split("\n");
+        k = Number(a.shift());
+        files = a.map((line) => {
+          const [size, name] = line.split("\t");
+          return { size: Number(size), name };
+        });
+        $("mode").textContent = files.length + " 选 " + k;
+        statusText("请选择 " + k + " 份文件，确认后本次授权即用完。");
+      } catch (e) {
+        statusText(e.message);
+      } finally {
+        busy = false;
+        render();
+      }
+    };
+    $("go").onclick = async () => {
+      const selected = choices();
+      busy = true;
+      update();
+      try {
+        if (alice) {
+          render();
+          const a = [new Uint8Array([files.length, k])];
+          for (const f of files) {
+            const name = new TextEncoder().encode(f.name),
+              len = new DataView(new ArrayBuffer(4));
+            if (name.length > 240) throw Error("文件名过长，请缩短后重试。");
+            len.setUint32(0, f.size);
+            a.push(new Uint8Array([name.length]), name, len, f);
+          }
+          statusText("正在传输。请在右上角打开接收端，获取文件列表并选择。");
+          statusText(await post("offer", new Blob(a)));
+        } else {
+          if (!folder && !manual) return;
+          statusText("正在接收密文并验证所选文件…");
+          const indices = new Uint8Array(selected);
+          if (folder) {
+            // 原生模式只向接收进程发送目录标识和选择，返回实际保存的文件名。
+            const names = (await post("save", new Blob([folder.id, indices]))).split("\n");
+            done = true;
+            selected.forEach((i, j) => saved.set(i, names[j] || ""));
+            const failed = selected.filter(i => !saved.get(i)).length;
+            statusText("已保存 " + (selected.length - failed) + " 份文件到「" + folder.name + "」。" +
+              (failed ? "有 " + failed + " 份保存失败，请检查目录写入权限并重新发起传输。" : ""));
+          } else {
+            const result = await post("take", indices);
+            done = true;
+            if (!(result instanceof Blob) ||
+                result.size !== selected.reduce((n, i) => n + files[i].size, 0))
+              throw Error("接收数据不完整，请重新启动程序并刷新页面。");
+            let offset = 0;
+            for (const i of selected) {
+              const next = offset + files[i].size;
+              downloads.set(i, URL.createObjectURL(result.slice(offset, next, "application/octet-stream")));
+              offset = next;
+            }
+            statusText("已解密 " + selected.length + " 份文件，可点击文件旁的下载链接。");
+          }
+        }
+      } catch (e) {
+        statusText(e.message);
+      } finally {
+        busy = false;
+        if (alice || done) render();
+        else update();
+      }
+    };
+    update();
+  </script>
+</html>

@@ -1,0 +1,16 @@
+ot
+ot.exe
+.deps/
+work/
+received/
+dist/
+.DS_Store
+
+# Local coursework, editor state and generated measurements
+/report/
+.vscode/
+experiments/*
+!experiments/summary.py
+*.key
+*.sm4
+.env
