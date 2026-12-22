@@ -28,7 +28,7 @@ typedef SOCKET Socket;
 #define INVALID_SOCKET (-1)
 typedef int Socket;
 #endif
-static inline int transfer(Socket fd, void *buf, size_t n, int sending) {
+static inline int raw_transfer(Socket fd, void *buf, size_t n, int sending) {
     char *p = buf;
     while (n) {
         int r = sending ? send(fd, p, (int)n, 0) : recv(fd, p, (int)n, 0);
@@ -45,5 +45,13 @@ static inline int transfer(Socket fd, void *buf, size_t n, int sending) {
     }
     return 1;
 }
+#if defined(OT_BENCH) || defined(OT_TEST)
+#define transfer raw_transfer
+#else
+int transfer(Socket fd, void *buf, size_t n, int sending);
+Socket lan_open(int alice, const char *ip);
+int lan_menu(char ip[64]);
+void lan_close(void);
+#endif
 #define put(fd, p, n) transfer(fd, p, n, 1)
 #define get(fd, p, n) transfer(fd, p, n, 0)

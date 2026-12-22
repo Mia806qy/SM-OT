@@ -5,16 +5,18 @@ CFLAGS += -mmacosx-version-min=15.0
 endif
 ifneq ($(SSL),)
 CFLAGS += -I$(SSL)/include
+TLS = $(SSL)/lib/libssl.a
 LIB = $(SSL)/lib/libcrypto.a
 else
+TLS = -lssl
 LIB = -lcrypto
 endif
 CORE = src/sm2.c src/sm4.c src/file.c src/ot.c
-ot: $(CORE) src/main.c src/http.c src/folder.c src/io.h src/ot.h
-	$(CC) $(CFLAGS) $(CORE) src/main.c src/http.c src/folder.c $(LIB) -o ot
+ot: $(CORE) src/main.c src/lan.c src/http.c src/folder.c src/io.h src/ot.h
+	$(CC) $(CFLAGS) $(CORE) src/main.c src/lan.c src/http.c src/folder.c $(TLS) $(LIB) -o ot
 check: ot
 	mkdir -p work
-	$(CC) $(CFLAGS) $(CORE) tests.c $(LIB) -o work/test
+	$(CC) $(CFLAGS) -DOT_TEST $(CORE) tests.c $(LIB) -o work/test
 	./work/test
 clean:
 	rm -f ot work/test

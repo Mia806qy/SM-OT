@@ -251,6 +251,16 @@
     $("role").hidden = !alice;
     $("intro").hidden = alice;
     $("title").textContent = document.title = alice ? "发送文件" : "选择要解密的文件";
+    let lan = false;
+    $("other").hidden = true;
+    post("mode").then(mode => {
+      lan = mode === "lan";
+      if (lan) {
+        $("other").removeAttribute("href");
+        $("other").textContent = "局域网 · " + (alice ? "发送端" : "接收端");
+      }
+      $("other").hidden = false;
+    }).catch(() => statusText("无法连接本机服务，请检查程序是否运行。"));
     $("other").href = "http://127.0.0.1:" + (alice ? 8712 : 8711) + "/";
     $("other").textContent = alice ? "打开接收端 ↗" : "打开发送端 ↗";
     $("go").textContent = alice ? "加密并发送" : "获取密钥并解密";
@@ -439,7 +449,7 @@
             len.setUint32(0, f.size);
             a.push(new Uint8Array([name.length]), name, len, f);
           }
-          statusText("正在传输。请在右上角打开接收端，获取文件列表并选择。");
+          statusText(lan ? "正在传输，请对方在接收端获取文件列表并选择。" : "正在传输。请在右上角打开接收端，获取文件列表并选择。");
           statusText(await post("offer", new Blob(a)));
         } else {
           if (!folder && !manual) return;

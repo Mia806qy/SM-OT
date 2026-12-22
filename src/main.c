@@ -1,4 +1,3 @@
-// 本机双端演示。先创建进程，再分别接收浏览器输入。两端之间只通过本机套接字通信。
 #define _DARWIN_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include "io.h"
@@ -10,7 +9,7 @@
 #include <string.h>
 
 static Socket channel;
-static int active;
+static int active, lan;
 static File files[MAX_N];
 static byte counts[2];
 static Socket listener(int p) {
@@ -30,6 +29,13 @@ static Socket listener(int p) {
     return fd;
 }
 // 上传格式为 n,k，随后逐项为名字长度、名字、4 字节大端长度和文件内容。
+static int valid_name(const char *name, size_t len) {
+    if (!len || len > 240 || (len == 1 && name[0] == '.') ||
+        (len == 2 && !memcmp(name, "..", 2))) return 0;
+    for (size_t j = 0; j < len; j++)
+        if ((unsigned char)name[j] < 32 || strchr(":*?\"<>|/\\", name[j])) return 0;
+    return 1;
+}
 static int parse(byte *p, size_t len) {
     if (len < 2) return 0;
     int n = p[0], k = p[1];
@@ -42,9 +48,8 @@ static int parse(byte *p, size_t len) {
         if (!len) return 0;
         size_t l = *p++;
         len--;
-        if (!l || l > 240 || len < l + 4) return 0;
-        for (size_t j = 0; j < l; j++)
-            if (p[j] < 32 || strchr(":*?\"<>|", p[j]) || p[j] == '/' || p[j] == '\\') return 0;
+        if (len < l + 4 || !valid_name((char *)p, l)) return 0;
+        memset(files[i].name, 0, sizeof files[i].name);
         memcpy(files[i].name, p, l);
         files[i].name[l] = 0;
         uint32_t sz;
@@ -65,15 +70,33 @@ static void offer(Socket fd, byte *body, size_t len) {
         msg(fd, 400, "文件格式、大小或额度不符合要求");
         return;
     }
-    if (!put(channel, counts, 2)) exit(1);
-    for (int i = 0; i < counts[0]; i++) {
-        if (!put(channel, files[i].name, 256) || !put(channel, &files[i].size, 4)) exit(1);
+    int ok = put(channel, counts, 2);
+    for (int i = 0; ok && i < counts[0]; i++) {
+        uint32_t size = htonl(files[i].size);
+        ok = put(channel, files[i].name, 256) && put(channel, &size, 4);
     }
-    if (!sender(channel, files, counts[0], counts[1])) {
-        msg(fd, 400, "传输中断，请重启程序");
+    if (!ok || !sender(channel, files, counts[0], counts[1])) {
+        msg(fd, 400, "传输中断，请双方重启程序");
         exit(1);
     }
     msg(fd, 200, "密文和密钥封装已全部发出。接收端在本地完成解密。");
+}
+
+static int read_catalog(void) {
+    if (!get(channel, counts, 2) || counts[0] < 2 || counts[0] > MAX_N ||
+        !counts[1] || counts[1] >= counts[0]) return 0;
+    size_t total = 0;
+    for (int i = 0; i < counts[0]; i++) {
+        File *f = &files[i];
+        uint32_t size;
+        if (!get(channel, f->name, sizeof f->name) || !get(channel, &size, 4)) return 0;
+        char *end = memchr(f->name, 0, sizeof f->name);
+        if (!end || !valid_name(f->name, end - f->name)) return 0;
+        f->size = ntohl(size);
+        if (f->size > LIMIT - total) return 0;
+        total += f->size;
+    }
+    return 1;
 }
 static void catalog(Socket fd) {
     if (!active) {
@@ -82,9 +105,9 @@ static void catalog(Socket fd) {
             msg(fd, 200, "");
             return;
         }
-        if (!get(channel, counts, 2) || counts[0] > MAX_N) exit(1);
-        for (int i = 0; i < counts[0]; i++) {
-            if (!get(channel, files[i].name, 256) || !get(channel, &files[i].size, 4)) exit(1);
+        if (!read_catalog()) {
+            msg(fd, 400, "连接断开或文件目录无效，请双方重启程序");
+            exit(1);
         }
         active = 1;
     }
@@ -144,7 +167,9 @@ static void take(Socket fd, byte *p, size_t len, int native) {
     if (!ok) exit(1);
 }
 void dispatch(Socket fd, int port, const char *path, byte *body, size_t len) {
-    if (port == 8711 && !strcmp(path, "/offer"))
+    if (!strcmp(path, "/mode"))
+        msg(fd, 200, lan ? "lan" : "local");
+    else if (port == 8711 && !strcmp(path, "/offer"))
         offer(fd, body, len);
     else if (port == 8712 && !strcmp(path, "/catalog"))
         catalog(fd);
@@ -191,6 +216,36 @@ int main(int argc, char **argv) {
         }
         fputs("解密失败，请检查密文、密钥或目标路径（不能覆盖现有文件）\n", stderr);
         return 1;
+    }
+    if (argc > 1 && (!strcmp(argv[1], "lan") || !strcmp(argv[1], "send") ||
+                     !strcmp(argv[1], "receive"))) {
+        char addr[64];
+        int menu = !strcmp(argv[1], "lan");
+        if (argc != (menu ? 2 : 3)) {
+            puts("用法：ot lan | ot send 本机IPv4 | ot receive 发送方IPv4");
+            return 1;
+        }
+        int alice = menu ? lan_menu(addr) : !strcmp(argv[1], "send");
+        if (alice < 0) return 1;
+        lan = 1;
+        int port = alice ? 8711 : 8712;
+        Socket web = listener(port);
+        channel = lan_open(alice, menu ? addr : argv[2]);
+        if (channel == INVALID_SOCKET) return 1;
+        printf("配对成功，请打开%s http://127.0.0.1:%d/  Ctrl+C 停止\n",
+               alice ? "发送端" : "接收端", port);
+        fflush(stdout);
+        if (menu) {
+#ifdef _WIN32
+            system(alice ? "start http://127.0.0.1:8711/" : "start http://127.0.0.1:8712/");
+#elif defined(__APPLE__)
+            system(alice ? "/usr/bin/open http://127.0.0.1:8711/" : "/usr/bin/open http://127.0.0.1:8712/");
+#endif
+        }
+        serve(web, alice);
+        lan_close();
+        closesocket(web);
+        return 0;
     }
 #ifdef _WIN32
     // Windows 没有 fork，子进程通过系统分配的回环端口连接父进程。
